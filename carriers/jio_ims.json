@@ -1,0 +1,58 @@
+[
+  {
+    "mcc": "405",
+    "mnc": "863",
+    "epdg": "epdg.epc.mnc863.mcc405.pub.3gppnetwork.org",
+    "dhGroups": [2, 14],
+    "ikeEncryption": [12],
+    "ikeEncryptionKeyLens": [128, 256],
+    "ikeIntegrity": [2, 12],
+    "ikePRF": [2, 5],
+    "childEncryption": [12],
+    "childEncryptionKeyLens": [128, 256],
+    "childIntegrity": [2, 12],
+    "pcscfIPv4ConfigAttribute": 16384,
+    "pcscfIPv6ConfigAttribute": 16386,
+    "natKeepaliveInterval": "30s",
+    "imsTransport": "tcp",
+    "imsHomeDomain": "ims.mnc863.mcc405.3gppnetwork.org",
+    "imsPublicIdentity": "sip:#IMSI#@#HOME_DOMAIN#",
+    "imsAccessNetworkInfo": "IEEE-802.11",
+    "imsRegisterExpires": "3600s",
+    "imsIPSecIntegrityAlgorithms": ["hmac-sha-1-96", "hmac-md5-96"],
+    "imsIPSecEncryptionAlgorithms": ["null", "aes-cbc"],
+    "imsIPSecModes": ["trans"],
+    "enableSMSDeliveryReports": true,
+    "imsVoice": {
+      "rtpProfile": "RTP/AVP",
+      "ptime": "20ms",
+      "maxptime": "240ms",
+      "qosPreconditionsSupported": false,
+      "reliableProvisionalSupported": true,
+      "sessionTimer": true,
+      "sessionExpires": "7200s",
+      "minimumSessionExpires": "90s",
+      "sessionRefresher": "uas",
+      "codecs": [
+        {
+          "name": "AMR-WB",
+          "payloadTypes": [104],
+          "clockRate": 16000,
+          "octetAlign": true
+        },
+        {
+          "name": "AMR",
+          "payloadTypes": [102],
+          "clockRate": 8000,
+          "modeSet": "0,2,4,7",
+          "octetAlign": true
+        },
+        {
+          "name": "telephone-event",
+          "payloadTypes": [101],
+          "clockRate": 8000
+        }
+      ]
+    }
+  }
+]
