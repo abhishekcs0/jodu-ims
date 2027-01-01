@@ -28,6 +28,10 @@ func TestConfigInitAndIMEIExtract(t *testing.T) {
 	if got != "860000000000001" {
 		t.Fatalf("extractIMEI got %q", got)
 	}
+	uciRaw := []byte(`{"Status":"ok","Result":{"imei":"860000000000002","imsi":"405000000000001"}}`)
+	if gotUCI := extractIMEIFromUCIJSON(uciRaw); gotUCI != "860000000000002" {
+		t.Fatalf("extractIMEIFromUCIJSON got %q", gotUCI)
+	}
 	if MaskedIMEI("860000000000001") != "8600*******0001" {
 		t.Fatalf("MaskedIMEI mismatch: %q", MaskedIMEI("860000000000001"))
 	}

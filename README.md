@@ -38,14 +38,15 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -ldflags="-s -w" -o build/j
 
 ## Deploying to ODU
 
-1. Copy `build/jodu-ims` to `/data/data_persist/ims/jodu-ims` (`chmod 755`).
-2. Start via `systemd-run`:
+1. **Prerequisite:** Initial ODU root access via [JODU52040-toolkit](https://github.com/abhishekcs0/JODU52040-toolkit).
+2. **One-Command Install (Recommended):** Installing **[JManager](https://github.com/abhishekcs0/JManager)** (`scripts/install_telnet.py` or `scripts/install_adb.py`) automatically fetches the `jodu-ims` release binary, installs `/data/data_persist/ims/jodu-ims`, wires reboot persistence into `boot_restore.sh`, and starts the daemon cleanly.
+3. **Manual Binary Deploy:** Copy `jodu-ims` to `/data/data_persist/ims/jodu-ims` (`chmod 755`) and start via `systemd-run`:
    ```sh
    systemd-run --unit=jodu-ims --property=Restart=always --property=RestartSec=5 \
      /bin/sh -c ': > /tmp/jodu-ims.log; exec /data/data_persist/ims/jodu-ims >> /tmp/jodu-ims.log 2>&1'
    ```
-3. On first boot, `jodu-ims` auto-detects the modem IMEI via `/data/data_persist/bin/jodu_at AT+CGSN` (or set `-imei` / `/data/data_persist/ims/config.json`) and generates a random SIP password in `/data/data_persist/ims/config.json` (`0600`).
-4. View VoWiFi status, SMS inbox/compose, and SIP credentials directly inside **JManager -> SMS & VoWiFi**.
+4. On first boot, `jodu-ims` auto-detects the modem IMEI natively via `uci_restful` / Qualcomm QMI DMS over QRTR (or optional `-imei` / `jodu_at`) and generates a random SIP password in `/data/data_persist/ims/config.json` (`0600`).
+5. View VoWiFi status, SMS inbox/compose, and SIP credentials directly inside **JManager -> SMS & VoWiFi**.
 
 ---
 

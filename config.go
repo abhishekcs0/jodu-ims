@@ -17,6 +17,8 @@ import (
 
 	"github.com/damonto/ims-go"
 	ts43 "github.com/damonto/ts43-go"
+	qcom "github.com/damonto/wwan-go/qcom"
+	wwanqrtr "github.com/damonto/wwan-go/qcom/qrtr"
 )
 
 //go:embed carriers/jio_ims.json
@@ -193,11 +195,8 @@ func LoadCarrierProfiles(carrierDir string) (*ims.CarrierProfiles, *ts43.WFCConf
 }
 
 func probeIMEIWithRetry(ctx context.Context, helper string) (string, error) {
-	if strings.TrimSpace(helper) == "" {
-		return "", errors.New("at_helper is empty")
-	}
 	var lastErr error
-	for attempt := 0; attempt < 6; attempt++ {
+	for attempt := 0; attempt < 8; attempt++ {
 		if attempt > 0 {
 			select {
 			case <-ctx.Done():
@@ -205,19 +204,83 @@ func probeIMEIWithRetry(ctx context.Context, helper string) (string, error) {
 			case <-time.After(2 * time.Second):
 			}
 		}
-		cctx, cancel := context.WithTimeout(ctx, 8*time.Second)
-		out, err := exec.CommandContext(cctx, helper, "AT+CGSN").CombinedOutput()
+
+		// 1. Built-in stock firmware endpoint (requires zero extra helper binaries)
+		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		out, err := exec.CommandContext(cctx, "uci_restful", "-r", "/restful/lte/device_info", "GET").CombinedOutput()
 		cancel()
-		if imei := extractIMEI(out); imei != "" {
-			return imei, nil
-		}
-		if err != nil {
-			lastErr = fmt.Errorf("%v (%s)", err, strings.TrimSpace(string(out)))
+		if err == nil {
+			if imei := extractIMEIFromUCIJSON(out); imei != "" {
+				return imei, nil
+			}
 		} else {
-			lastErr = fmt.Errorf("unexpected AT+CGSN output: %q", strings.TrimSpace(string(out)))
+			lastErr = fmt.Errorf("uci_restful: %v (%s)", err, strings.TrimSpace(string(out)))
+		}
+
+		// 2. Native Qualcomm QMI DMS SerialNumbers via QRTR
+		qctx, qcancel := context.WithTimeout(ctx, 5*time.Second)
+		if imei, qerr := probeIMEIViaQRTR(qctx); imei != "" {
+			qcancel()
+			return imei, nil
+		} else if qerr != nil {
+			lastErr = fmt.Errorf("qrtr dms: %w", qerr)
+		}
+		qcancel()
+
+		// 3. Optional external AT helper if present and executable
+		if h := strings.TrimSpace(helper); h != "" {
+			if st, serr := os.Stat(h); serr == nil && (st.Mode()&0111) != 0 {
+				actx, acancel := context.WithTimeout(ctx, 6*time.Second)
+				aout, aerr := exec.CommandContext(actx, h, "AT+CGSN").CombinedOutput()
+				acancel()
+				if imei := extractIMEI(aout); imei != "" {
+					return imei, nil
+				}
+				if aerr != nil {
+					lastErr = fmt.Errorf("at_helper: %v (%s)", aerr, strings.TrimSpace(string(aout)))
+				}
+			}
 		}
 	}
+	if lastErr == nil {
+		lastErr = errors.New("unable to query modem IMEI from uci_restful, QRTR DMS, or AT helper")
+	}
 	return "", lastErr
+}
+
+func probeIMEIViaQRTR(ctx context.Context) (string, error) {
+	t, err := wwanqrtr.Open(ctx)
+	if err != nil {
+		return "", err
+	}
+	c, err := qcom.NewClient(t)
+	if err != nil {
+		return "", errors.Join(err, t.Close())
+	}
+	defer func() { _ = c.Close() }()
+	sn, err := c.SerialNumbers(ctx)
+	if err != nil {
+		return "", err
+	}
+	if sn.IMEIKnown {
+		if imei := extractIMEI([]byte(sn.IMEI)); imei != "" {
+			return imei, nil
+		}
+	}
+	return "", errors.New("IMEI not reported in DMS response")
+}
+
+func extractIMEIFromUCIJSON(raw []byte) string {
+	var parsed struct {
+		Status string `json:"Status"`
+		Result struct {
+			IMEI string `json:"imei"`
+		} `json:"Result"`
+	}
+	if err := json.Unmarshal(bytes.TrimSpace(raw), &parsed); err != nil {
+		return ""
+	}
+	return extractIMEI([]byte(parsed.Result.IMEI))
 }
 
 func extractIMEI(out []byte) string {
